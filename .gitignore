@@ -1,0 +1,8 @@
+windows/build/
+ios/build/
+ios/*.xcodeproj/
+dist/
+*.exe
+*.zip
+*.ipa
+.DS_Store

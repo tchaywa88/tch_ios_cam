@@ -1,0 +1,56 @@
+name: Build Windows Setup
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'windows/**'
+      - 'shared/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download FFmpeg shared LGPL SDK
+        shell: pwsh
+        run: |
+          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip"
+          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
+          Expand-Archive -Path ffmpeg.zip -DestinationPath C:\ffmpeg-extract -Force
+          $inner = Get-ChildItem C:\ffmpeg-extract -Directory | Select-Object -First 1
+          Move-Item -Path $inner.FullName -Destination C:\ffmpeg-sdk -Force
+
+      - name: Configure CMake
+        run: cmake -S windows -B windows/build -A x64 -DFFMPEG_ROOT=C:/ffmpeg-sdk
+
+      - name: Build Release
+        run: cmake --build windows/build --config Release --parallel
+
+      - name: Stage portable bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item windows/build/Release/tch_ios_cam.exe dist/
+          Copy-Item windows/build/Release/TchVirtualCam.ax dist/
+          Copy-Item windows/build/Release/*.dll dist/
+          Compress-Archive -Path dist/* -DestinationPath tch_ios_cam-win64-portable.zip -Force
+
+      - name: Build Inno Setup Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y }
+          & $iscc "/DDistDir=$PWD\dist" /O"$PWD" windows\installer\tch_ios_cam.iss
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TchIosCam-Windows
+          path: |
+            tch_ios_cam-Setup.exe
+            tch_ios_cam-win64-portable.zip

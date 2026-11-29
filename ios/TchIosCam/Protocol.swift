@@ -121,9 +121,10 @@ enum TchProtocol {
 
     static func parseHeader(_ data: Data) -> PacketHeader? {
         guard data.count >= headerSize else { return nil }
-        guard data[0] == 0x54, data[1] == 0x43, data[2] == 0x48, data[3] == 0x43 else { return nil }
-        let ver = data[4]
-        guard ver == version, let type = PacketType(rawValue: data[5]) else { return nil }
+        let b = data.startIndex
+        guard data[b] == 0x54, data[b + 1] == 0x43, data[b + 2] == 0x48, data[b + 3] == 0x43 else { return nil }
+        let ver = data[b + 4]
+        guard ver == version, let type = PacketType(rawValue: data[b + 5]) else { return nil }
         let flags: UInt16 = readLE(data, offset: 6)
         let size: UInt32 = readLE(data, offset: 8)
         let seq: UInt32 = readLE(data, offset: 12)
@@ -133,20 +134,22 @@ enum TchProtocol {
 
     static func parseSetConfig(_ data: Data) -> CmdSetConfig? {
         guard data.count >= 8 else { return nil }
-        guard let codec = VideoCodec(rawValue: data[0]),
-              let res = ResolutionPreset(rawValue: data[1]),
-              let lens = CameraLens(rawValue: data[3]) else { return nil }
-        let fps = data[2]
+        let b = data.startIndex
+        guard let codec = VideoCodec(rawValue: data[b]),
+              let res = ResolutionPreset(rawValue: data[b + 1]),
+              let lens = CameraLens(rawValue: data[b + 3]) else { return nil }
+        let fps = data[b + 2]
         let bitrate: UInt32 = readLE(data, offset: 4)
         return CmdSetConfig(codec: codec, resPreset: res, fps: fps, lens: lens, bitrateKbps: bitrate)
     }
 
     static func parseControl(_ data: Data) -> CmdControl? {
         guard data.count >= 8 else { return nil }
-        let torch = data[0] != 0
-        let mirror = data[1] != 0
-        let orientation = CamOrientation(rawValue: data[2]) ?? .landscapeRight
-        let autoFocus = data[3] != 0
+        let b = data.startIndex
+        let torch = data[b] != 0
+        let mirror = data[b + 1] != 0
+        let orientation = CamOrientation(rawValue: data[b + 2]) ?? .landscapeRight
+        let autoFocus = data[b + 3] != 0
         let zoomBits: UInt32 = readLE(data, offset: 4)
         let zoom = Float(bitPattern: zoomBits)
         return CmdControl(torch: torch, mirror: mirror, orientation: orientation, autoFocusTrigger: autoFocus, zoomFactor: zoom)
@@ -159,8 +162,12 @@ enum TchProtocol {
 
     private static func readLE<T: FixedWidthInteger>(_ data: Data, offset: Int) -> T {
         var value: T = 0
-        _ = withUnsafeMutableBytes(of: &value) { dst in
-            data.copyBytes(to: dst, from: offset..<(offset + MemoryLayout<T>.size))
+        let count = MemoryLayout<T>.size
+        let base = data.startIndex + offset
+        withUnsafeMutableBytes(of: &value) { dst in
+            for i in 0..<count {
+                dst[i] = data[base + i]
+            }
         }
         return T(littleEndian: value)
     }

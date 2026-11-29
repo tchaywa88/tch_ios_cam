@@ -131,7 +131,7 @@ final class CameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     private func detectAvailableLenses() {
         let discovery = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera],
-            mediaType: .unspecified,
+            mediaType: .video,
             position: .unspecified
         )
         var found: [TchProtocol.CameraLens] = []

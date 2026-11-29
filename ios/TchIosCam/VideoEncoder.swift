@@ -156,7 +156,7 @@ final class VideoEncoder {
     }
 
     private func handleEncodedSample(_ sampleBuffer: CMSampleBuffer) {
-        var isKeyframe = false
+        var isKeyframe = true
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[CFString: Any]],
            let first = attachments.first {
             let notSync = (first[kCMSampleAttachmentKey_NotSync] as? Bool) ?? false
@@ -211,9 +211,8 @@ final class VideoEncoder {
             guard naluLen > 0, offset + naluLen <= totalLength else { break }
 
             output.append(contentsOf: startCode)
-            dataPointer.withMemoryRebound(to: UInt8.self, capacity: totalLength) { u8Ptr in
-                output.append(u8Ptr + offset, count: naluLen)
-            }
+            let naluPtr = UnsafeRawPointer(dataPointer).advanced(by: offset).assumingMemoryBound(to: UInt8.self)
+            output.append(naluPtr, count: naluLen)
             offset += naluLen
         }
 

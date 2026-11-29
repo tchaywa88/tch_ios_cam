@@ -24,7 +24,7 @@ targets:
         INFOPLIST_FILE: TchIosCam/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.tch.ioscam
         PRODUCT_NAME: TchIosCam
-    frameworks:
+    dependencies:
       - sdk: AVFoundation.framework
       - sdk: VideoToolbox.framework
       - sdk: CoreMedia.framework

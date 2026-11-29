@@ -89,9 +89,10 @@ final class VideoEncoder {
 
     private func createSessionLocked() {
         let cmCodec: CMVideoCodecType = (codec == .hevc) ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
-        let encoderSpec: [CFString: Any] = [
-            kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: true
-        ]
+        var encoderSpec: [CFString: Any] = [:]
+        if #available(iOS 17.4, *) {
+            encoderSpec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = true
+        }
         let sourceImageAttrs: [CFString: Any] = [
             kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
             kCVPixelBufferWidthKey: width,
@@ -104,7 +105,7 @@ final class VideoEncoder {
             width: width,
             height: height,
             codecType: cmCodec,
-            encoderSpecification: encoderSpec as CFDictionary,
+            encoderSpecification: encoderSpec.isEmpty ? nil : (encoderSpec as CFDictionary),
             imageBufferAttributes: sourceImageAttrs as CFDictionary,
             compressedDataAllocator: nil,
             outputCallback: VideoEncoder.outputCallback,

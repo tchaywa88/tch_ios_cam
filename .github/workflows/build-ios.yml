@@ -23,28 +23,43 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Build unsigned iOS archive
+      - name: Build unsigned iOS app
         working-directory: ios
         run: |
-          xcodebuild \
+          mkdir -p build/out
+          set -o pipefail
+          if ! xcodebuild \
             -project TchIosCam.xcodeproj \
             -scheme TchIosCam \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath build/TchIosCam.xcarchive \
-            archive \
+            CONFIGURATION_BUILD_DIR="$PWD/build/out" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build 2>&1 | tee build/xcodebuild.log; then
+            grep -E "(error:|fatal error:)" build/xcodebuild.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Package unsigned IPA
         working-directory: ios
         run: |
           mkdir -p build/ipa/Payload
-          cp -R build/TchIosCam.xcarchive/Products/Applications/TchIosCam.app build/ipa/Payload/
+          cp -R build/out/TchIosCam.app build/ipa/Payload/
           cd build/ipa
           zip -r ../TchIosCam.ipa Payload
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iOS-Build-Log
+          path: ios/build/xcodebuild.log
 
       - name: Upload TchIosCam.ipa artifact
         uses: actions/upload-artifact@v4
